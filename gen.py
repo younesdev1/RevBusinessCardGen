@@ -320,21 +320,9 @@ class RevGen:
                 Resend = False
 
         self.verify_headers = {
-            'pragma': 'no-cache',
-            'cache-control': 'no-cache',
-            'sec-ch-ua': '"Google Chrome";v="93", " Not;A Brand";v="99", "Chromium";v="93"',
-            'accept': 'application/json, text/plain, */*',
-            'sec-ch-ua-mobile': '?0',
-            'user-agent': self.ua,
-            'x-device-id': config.DEVICE_ID,
-            'sec-ch-ua-platform': '"Windows"',
-            'sec-fetch-site': 'same-origin',
-            'sec-fetch-mode': 'cors',
-            'sec-fetch-dest': 'empty',
-            'referer': 'https://business.revolut.com/',
-            'accept-language': 'en-US;q=0.9',
-            'cookie': f'token={config.REV_TOKEN}', 
-            'x-verify-code': f'{self.sms_code}',
+            **self.headers_get,
+            'cookie': f'token={config.REV_TOKEN}',
+            'x-verify-code': self.sms_code,
         }
         response = self.s.get(
             f"{self.BASE_URL}/card/{self.card_id}/image/unmasked?encrypt=false",
@@ -358,13 +346,4 @@ class RevGen:
             fd.write(f'\n{self.card_name},{self.card_num},{self.card_exp_month},{self.card_exp_year},{self.card_cvv}')
 
 if __name__ == "__main__":
-    pass
-
-RevGen()
-        
-            
-                 
-        
-        
-        
-            
+    RevGen()

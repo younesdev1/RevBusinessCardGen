@@ -4,14 +4,14 @@ Easily Generate And Save Revolut Business Cards
 ## Prerequisites
 
 Before you begin, ensure you have met the following requirements:
-- You have installed Python 3.7 or 3.8 
+- You have installed Python 3.7 or newer (Python 2 fails with `SyntaxError: invalid syntax`)
 
 ## QuickStart
   
   - Fill `config.py`
   ```bash
-  >> pip install -r requirements.txt
-  >> python gen.py
+  >> python3 -m pip install -r requirements.txt
+  >> python3 gen.py
   ```
   
  ## Config
