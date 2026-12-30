@@ -68,7 +68,8 @@ class RevGen:
         
         self.BASE_URL = config.BASE_URL + f"business/{self.business_id}"
         
-        self.get_members()
+        if not config.COPY_ONLY:
+            self.get_members()
         
         if config.COPY_ONLY:
             self.get_all_cards()
@@ -212,7 +213,15 @@ class RevGen:
         
         try:
             parsed = response.json()
-            self.current_member = [m for m in parsed if m["email"] == config.EMPLOYEE_EMAIL][0]
+            members = [m for m in parsed if m["email"].lower() == config.EMPLOYEE_EMAIL.strip().lower()]
+        except:
+            raise RuntimeError(f"Error Parsing API: {response.status_code} - {response.text}")
+
+        if not members:
+            raise RuntimeError(f"No team member with email '{config.EMPLOYEE_EMAIL}', check EMPLOYEE_EMAIL in config.py")
+
+        try:
+            self.current_member = members[0]
             try:
                 self.employee_id = self.current_member["employee"]["id"]
             except:
@@ -241,12 +250,14 @@ class RevGen:
                     "name": x["payload"]["name"], 
                     "expiryDate": x["payload"]["expiryDate"],
                 }
-            self.user_id = self.current_member["user"]["id"]
         except:
             self.log_error(f"Error Parsing API: {response.status_code} - {response.text} - {traceback.format_exc()}")           
     
     def gen_cards(self):
         
+        if not self.employee_id:
+            raise RuntimeError(f"{config.EMPLOYEE_EMAIL} has no employee id, Revolut rejects card orders without one")
+
         payload = {
             "includedToExpenseManagement":True,
             "linkAllAccounts":True,
@@ -270,7 +281,7 @@ class RevGen:
         try:
             self.card_id = response.json()["id"]
         except:
-            self.log_error(f"Error Parsing API: {response.status_code} - {response.text} - {traceback.format_exc()}")   
+            raise RuntimeError(f"Cannot order card: {response.status_code} - {response.text}")
         
     
     def label_cards(self, prefix):
