@@ -1,3 +1,4 @@
+import csv
 import datetime
 import config
 import traceback
@@ -52,7 +53,7 @@ class RevGen:
         }
 
         self.s = cloudscraper.create_scraper(requestPreHook=self.pre_hook)
-        self.csv_location = f'{pathlib.Path(__file__).parent.resolve()}\\cards.csv'
+        self.csv_location = pathlib.Path(__file__).resolve().parent / 'cards.csv'
         
         if config.EMAIL == "" or config.PASSWORD == "" and config.REV_TOKEN == "":
             raise RuntimeError("Email and Password or Rev Token are empty, supply at least one")
@@ -88,8 +89,8 @@ class RevGen:
                     labeled = self.label_cards(n+config.START_WITH_INDEX)
                     if labeled:
                         self.log_info(f"Labeled Card {n+config.START_WITH_INDEX}")
-                        self.card_exp_month = f'0{str(date.today().month)}'
-                        self.card_exp_year = str(date.today().year + 5)
+                    self.card_exp_month = f'{date.today().month:02d}'
+                    self.card_exp_year = str(date.today().year + 5)
                     if config.SMS_VERIFICATION:
                         self.get_card_details()
 
@@ -354,8 +355,13 @@ class RevGen:
 
 
     def write_card_details(self):
-        with open(self.csv_location, 'a') as fd:
-            fd.write(f'\n{self.card_name},{self.card_num},{self.card_exp_month},{self.card_exp_year},{self.card_cvv}')
+        if not self.csv_location.exists():
+            self.csv_location.write_text('NAME,NUMBER,MONTH,YEAR,CVV', encoding='utf-8')
+        with open(self.csv_location, 'a', newline='', encoding='utf-8') as fd:
+            fd.write('\n')
+            csv.writer(fd, lineterminator='').writerow(
+                [self.card_name, self.card_num, self.card_exp_month, self.card_exp_year, self.card_cvv]
+            )
 
 if __name__ == "__main__":
     pass
