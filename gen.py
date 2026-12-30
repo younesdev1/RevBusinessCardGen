@@ -51,10 +51,11 @@ class RevGen:
             'accept-language': 'en-US;q=0.9',
         }
 
+        self.expires = None
         self.s = cloudscraper.create_scraper(requestPreHook=self.pre_hook)
         self.csv_location = f'{pathlib.Path(__file__).parent.resolve()}\\cards.csv'
         
-        if config.EMAIL == "" or config.PASSWORD == "" and config.REV_TOKEN == "":
+        if (config.EMAIL == "" or config.PASSWORD == "") and config.REV_TOKEN == "":
             raise RuntimeError("Email and Password or Rev Token are empty, supply at least one")
         
         if config.EMAIL != "" and config.PASSWORD != "":
@@ -96,9 +97,8 @@ class RevGen:
                     
         
     def pre_hook(self, request, method, url, *args, **kwargs):
-        if hasattr(self,"expires"):
-            if self.expires < time.time():
-                self.login()
+        if self.expires and self.expires < time.time():
+            self.login()
         if not self.s.cookies.get("token", domain="business.revolut.com") and config.REV_TOKEN != "":
             self.s.cookies.set("token", config.REV_TOKEN, domain="business.revolut.com")
             
@@ -128,6 +128,7 @@ class RevGen:
     def login(self):
         
         self.log_info(f"Logging in")
+        self.expires = None  # login's own requests go through pre_hook too
         
         json_data = {
             'email': config.EMAIL,
@@ -143,7 +144,7 @@ class RevGen:
             parsed = response.json()
             config.REV_TOKEN = self.s.cookies["token"]
         except:
-            RuntimeError(f"Error Parsing API: {response.status_code} - {response.text}")
+            raise RuntimeError(f"Error Parsing API: {response.status_code} - {response.text}")
                     
         if "userId" not in parsed:
             raise RuntimeError(f"Cannot Login: {parsed}")
@@ -174,7 +175,7 @@ class RevGen:
             self.expires = parsed["expireAt"]
             config.REV_TOKEN = self.s.cookies["token"]
         except:
-            raise RuntimeError(f"Error Parsing API: {response.status_code} - {response.text}")        
+            raise RuntimeError(f"Error Parsing API: {verify.status_code} - {verify.text}")
 
         
     def get_business(self):
