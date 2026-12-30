@@ -9,6 +9,8 @@ import uuid
 import cloudscraper
 import os
 
+SMS_ATTEMPTS = 12  # one every 5 seconds
+
 class RevGen:
     
     def __init__(self) -> None:
@@ -294,28 +296,34 @@ class RevGen:
             
             
     def send_sms(self):
-        resp_code = 'resp'
         print(f'[{self.card_name}] Sending SMS...')
-        while not '"Verification required","code":9014,"factor":"SMS"' in resp_code:
+        for _ in range(SMS_ATTEMPTS):
             response = self.s.get(
                 f"{self.BASE_URL}/card/{self.card_id}/image/unmasked?encrypt=false",
                 headers=self.headers_get
             )
-            resp_code = response.text
-            if '"Cannot create a new verification code at that moment","code":9015' in resp_code:
-                print(f'[{self.card_name}] Error sending SMS waiting 5 seconds...')
-                time.sleep(5)
+            if "This action is forbidden" in response.text:
+                raise RuntimeError("Token Expired")
+            if '"Verification required","code":9014,"factor":"SMS"' in response.text:
+                print(f'[{self.card_name}] SMS code sent')
+                return True
+            # only the status: a successful body would contain the card number
+            print(f'[{self.card_name}] Error sending SMS (HTTP {response.status_code}), waiting 5 seconds...')
+            time.sleep(5)
 
-        print(f'[{self.card_name}] SMS code sent')
+        self.log_error(f'[{self.card_name}] Could not send SMS after {SMS_ATTEMPTS} attempts, skipping card')
+        return False
 
 
     def get_card_details(self):
-        self.send_sms()
+        if not self.send_sms():
+            return
         Resend = True
         while Resend:
             self.sms_code = input(f'[{self.card_name}] Enter sms code (type "1" to send sms again): ') 
             if self.sms_code == "1":
-                self.send_sms()  
+                if not self.send_sms():
+                    return
             else:
                 Resend = False
 
@@ -343,14 +351,12 @@ class RevGen:
         try:
             self.card_num = response.json()["pan"]
             self.card_cvv = response.json()["cvv"]
-            self.write_card_details()
-        except:
+        except (ValueError, KeyError):
             choice = input(f'[{self.card_name}] Wrong sms code wanna try again? y/n: ')
             if choice == "y":
                 self.get_card_details()
-            else:
-                return
-        
+            return
+        self.write_card_details()
 
 
     def write_card_details(self):
